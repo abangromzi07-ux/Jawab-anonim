@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jawab Pertanyaan | Anonymous</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+body {
+    background: #000000;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 450px;
+    text-align: center;
+}
+
+/* HEADER */
+.icon-box {
+    width: 70px; height: 70px;
+    background: #111; border: 1px solid #333;
+    border-radius: 50%; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; color: #fff;
+}
+
+.title { font-size: 22px; font-weight: 800; margin-bottom: 5px; text-transform: uppercase; }
+.subtitle { font-size: 13px; color: #666; margin-bottom: 30px; }
+
+/* KOTAK PERTANYAAN */
+.question-box {
+    background: #0a0a0a;
+    border: 1px solid #333;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    text-align: left;
+    position: relative;
+}
+.q-label { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block; }
+.q-text { font-size: 16px; font-weight: 600; line-height: 1.5; }
+
+/* FORM JAWAB */
+.answer-area {
+    width: 100%;
+    background: #111;
+    border: 1px solid #333;
+    color: #fff;
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    resize: none;
+    height: 120px;
+    margin-bottom: 15px;
+}
+.answer-area:focus { border-color: #fff; }
+
+.btn-submit {
+    width: 100%;
+    background: #fff;
+    color: #000;
+    border: none;
+    padding: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.btn-submit:hover { background: #ccc; }
+
+.loading { color: #666; font-size: 14px; margin-top: 50px; }
+</style>
+</head>
+<body>
+
+<div class="container" id="mainContent" style="display:none;">
+    
+    <div class="icon-box"><i class="fa-solid fa-comment-dots"></i></div>
+    <h1 class="title">Jawab Anonim</h1>
+    <p class="subtitle">Balas pertanyaan ini tanpa diketahui identitasmu.</p>
+
+    <!-- MENAMPILKAN PERTANYAAN -->
+    <div class="question-box">
+        <span class="q-label">Pertanyaan Masuk:</span>
+        <div class="q-text" id="displayQuestion">Loading...</div>
+    </div>
+
+    <!-- FORM JAWAB -->
+    <textarea id="answerInput" class="answer-area" placeholder="Tulis balasanmu di sini..."></textarea>
+    <button onclick="submitAnswer()" class="btn-submit">[ KIRIM JAWABAN ]</button>
+
+</div>
+
+<div id="loadingMsg" class="loading">Memuat data pertanyaan...</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getDatabase, ref, get, push, update } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCP0yuDkZlZteBq9dhQKkOGSOzxdwmgDAU",
+  authDomain: "deng-deng-deng-deng.firebaseapp.com",
+  databaseURL: "https://deng-deng-deng-deng-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "deng-deng-deng-deng",
+  storageBucket: "deng-deng-deng-deng.firebasestorage.app",
+  messagingSenderId: "973147508574",
+  appId: "1:973147508574:web:5f85580edf52d738f4c9cf"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// Ambil ID dari URL (contoh: jawab.html?id=XYZ123)
+const urlParams = new URLSearchParams(window.location.search);
+const questionId = urlParams.get('id');
+
+if (questionId) {
+    loadQuestion(questionId);
+} else {
+    document.getElementById("loadingMsg").innerText = "Link tidak valid! ID pertanyaan tidak ditemukan.";
+}
+
+async function loadQuestion(id) {
+    try {
+        const snapshot = await get(ref(db, "questions/" + id));
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            document.getElementById("displayQuestion").innerText = data.text;
+            document.getElementById("mainContent").style.display = "block";
+            document.getElementById("loadingMsg").style.display = "none";
+        } else {
+            document.getElementById("loadingMsg").innerText = "Pertanyaan ini sudah dihapus oleh pembuatnya.";
+        }
+    } catch (error) {
+        console.error(error);
+        document.getElementById("loadingMsg").innerText = "Gagal memuat data.";
+    }
+}
+
+window.submitAnswer = async function() {
+    const answerText = document.getElementById("answerInput").value.trim();
+    if (!answerText) return alert("Isi jawaban dulu!");
+
+    const btn = document.querySelector(".btn-submit");
+    btn.innerText = "MENGIRIM...";
+    btn.disabled = true;
+
+    try {
+        // 1. Kirim balasan ke child 'replies'
+        await push(ref(db, "questions/" + questionId + "/replies"), {
+            text: answerText,
+            timestamp: Date.now(),
+            replier: "Anonymous" // Bisa diganti jika ada sistem login untuk pembalas
+        });
+
+        // 2. Update hitungan total balasan (opsional, tapi bagus untuk statistik)
+        // Kita hitung manual atau biarkan frontend pembuat yang menghitung child replies
+        
+        alert("Jawaban berhasil dikirim secara anonim!");
+        document.getElementById("answerInput").value = "";
+        btn.innerText = "[ KIRIM JAWABAN ]";
+        btn.disabled = false;
+        
+        // Opsional: Redirect ke home atau tutup
+        // window.location.href = "home.html"; 
+
+    } catch (error) {
+        alert("Gagal mengirim jawaban.");
+        btn.innerText = "[ KIRIM JAWABAN ]";
+        btn.disabled = false;
+    }
+}
+</script>
+
+</body>
+</html>
